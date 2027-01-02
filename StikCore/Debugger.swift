@@ -167,7 +167,7 @@ enum DebugTransport {
 
     private static let jitPageSize: UInt64 = 16384
     private static let jitPageCommandLength = 19
-    private static let commandsPerBatch = 128
+    private static let commandsPerBatch = 1024
 
     static func prepareMemoryRegion(_ address: UInt64, length: UInt64, over debugProxy: OpaquePointer) throws -> Int {
         guard length > 0 else { return 0 }
