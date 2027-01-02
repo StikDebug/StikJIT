@@ -85,7 +85,7 @@ Host app (target PID, pairing-file settings, get-task-allow check)
 Helper app extension (StikJIT, DDI cache, blocking work)
 ```
 
-1. Add `StikJIT.xcframework` to the Xcode project.
+1. Download `StikJIT.xcframework.zip` from [StikJIT releases](https://github.com/StikDebug/StikJIT/releases/latest), unzip it, and add `StikJIT.xcframework` to the Xcode project.
 2. Link and embed it in the helper extension, not the host app.
 3. Set the helper extension deployment target to iOS 17.4 or later.
 4. Make sure the final app contains and signs the framework.
@@ -230,7 +230,7 @@ A successful DDI mount persists until the device reboots, so it normally needs t
 
 StikJIT's preparation and enablement APIs are synchronous and blocking. Run them on one dedicated serial background queue in the helper. Do not split their ordered work into concurrent operations or convert it to `Task`/`async` calls.
 
-Pass `configuration:` when the integration needs to override the tunnel endpoint or five-second connection timeout. The default endpoint is `10.7.0.1:49152`.
+Pass `configuration:` to override the device address, port discovery, or five-second connection timeout. By default, StikJIT discovers the port for `10.7.0.1` and falls back to `49152`.
 
 ### When settings opens
 
@@ -274,6 +274,8 @@ try StikJIT.enableJIT(
     progress: reportJITLog
 )
 ```
+
+A successful attach must return `OK` or a stop reply (`S` or `T` followed by two hexadecimal signal digits). A detach must return `OK`. If a custom script attaches and exits without sending `D`, StikJIT attempts to detach before freeing the proxy. The first execution failure takes precedence over cleanup errors. The helper runs the script synchronously on the existing debugger session. A failed detach triggers one interrupt and detach attempt before the proxy closes.
 
 Configure exactly one script in backend code: `.universal` or `.legacy` for the corresponding bundled script, `.custom(URL)` for a script readable from the helper-extension process, or `.customBase64(String)` for base64-encoded UTF-8 script data held elsewhere. For StikDebug requests, send the built-in filename for universal or legacy, or send the base64-encoded contents of the custom script. Do not expose this configuration to the user. The user-facing `forceScript` toggle only bypasses TXM detection and runs the configured script regardless.
 
@@ -373,23 +375,23 @@ For **Built-in StikJIT**, follow the helper-extension flow in this guide. Keep `
 
 ### LiveContainer
 
-Built-in StikJIT is unavailable when the host app is running inside LiveContainer because LiveContainer cannot create the required helper extension.
+Run this check in the host app on every cold launch, before showing interactive UI, handling launch URLs, or starting any JIT method. Keep the result for the lifetime of the process.
 
-Detect the environment in the host process:
+1. If `getenv("LC_HOME_PATH") == nil`, continue normal startup.
+2. Inside LiveContainer, check whether a debugger is already attached to the current process. If so, skip guest configuration and continue with the usual JIT readiness checks.
+3. If no debugger is attached, read the guest app's `LCAppInfo.plist` from `Bundle.main.bundleURL`. If all three settings below are enabled, continue normal startup. Otherwise, enable all three for this guest app and save the changes.
 
-```swift
-import Darwin
+| LiveContainer setting | Key in `LCAppInfo.plist` |
+| --- | --- |
+| Helper Process Support | `helperProcessesSupport` |
+| Fix File Picker | `fixFilePickerNew` |
+| Use LiveContainer's Bundle ID | `doUseLCBundleId` |
 
-let isRunningInLiveContainer = getenv("LC_HOME_PATH") != nil
-```
+Modify a copy of the existing settings so unrelated preferences survive. When turning on **Use LiveContainer's Bundle ID**, also update the guest's `Info.plist` in the same directory. Save its original `CFBundleIdentifier` under `LCOrignalBundleIdentifier` in `LCAppInfo.plist` (LiveContainer's spelling). Preserve any existing backup. Set `CFBundleIdentifier` to LiveContainer's signed bundle ID, obtained by removing the prefix through the first dot from the running process's `application-identifier` entitlement.
 
-When this value is `true`:
+Validate both IDs before changing them. Write the settings first and restore the previous settings if saving `Info.plist` fails. If reading or saving fails, block startup and tell the user to check the three settings in LiveContainer and reopen the app.
 
-- Hide or disable Built-in StikJIT and explain why it is unavailable.
-- Do not launch the helper extension.
-- If Built-in StikJIT was previously selected, require the user to choose another method instead of silently attempting it.
-- Keep Wait for Debugger and StikDebug available.
-- For StikDebug, tell the user to enable **Use LiveContainer's Bundle ID** in LiveContainer settings.
+After saving, show a blocking message such as “LiveContainer settings changed. Close this app and reopen it from LiveContainer.” Keep all entry points blocked for this process, even after returning from the background. Only a fresh launch can recheck the settings and allow startup.
 
 ## Recommended settings
 
@@ -404,7 +406,7 @@ At minimum, provide:
 - For StikDebug, an installed/unavailable status and concise setup instructions
 - For Wait for Debugger, concise instructions explaining that the app will wait for an external tool
 
-Hide or disable Built-in StikJIT below iOS 17.4 and while running inside LiveContainer. Persist the selected method and the force-script toggle in the host app's preferences. Changing the pairing file should invalidate any displayed readiness state.
+Hide or disable Built-in StikJIT below iOS 17.4. Persist the selected method and the force-script toggle in the host app's preferences. Changing the pairing file should invalidate any displayed readiness state.
 
 ## Minimum Built-in StikJIT user instructions
 
@@ -445,7 +447,6 @@ Tools such as iloader, Impactor, and StikDebug often source their app lists from
 - [ ] Where TXM/SPTM is not present, the URL omits both script parameters.
 - [ ] `stikdebug` is in `LSApplicationQueriesSchemes` if the app calls `canOpenURL`.
 - [ ] The app does not treat successful URL opening as successful JIT acquisition.
-- [ ] Inside LiveContainer, the app tells users to enable **Use LiveContainer's Bundle ID**.
 
 ### Built-in StikJIT
 
@@ -457,4 +458,10 @@ Tools such as iloader, Impactor, and StikDebug often source their app lists from
 - [ ] The helper uses one serial background queue.
 - [ ] The helper owns one persistent DDI cache location.
 - [ ] Game or workload launch calls `enableJIT` directly rather than requiring manual preparation first.
-- [ ] The host disables Built-in StikJIT and avoids launching the helper inside LiveContainer.
+
+### LiveContainer startup
+
+- [ ] Outside LiveContainer or with a debugger already attached, startup continues without changing guest settings.
+- [ ] Inside LiveContainer with no debugger attached, the app enables all three settings if any are missing or off.
+- [ ] Changing any required setting blocks all entry points until a fresh launch, including after a background and foreground cycle.
+- [ ] On relaunch, the app checks for a debugger again and proceeds if one is attached or all three settings are enabled.

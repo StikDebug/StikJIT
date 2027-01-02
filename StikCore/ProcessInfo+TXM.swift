@@ -1,5 +1,7 @@
 import Foundation
-#if !os(tvOS)
+#if !os(tvOS) && SWIFT_PACKAGE
+import StikJITIOKit
+#elseif !os(tvOS)
 @_implementationOnly import StikJITIOKit
 #endif
 
@@ -28,14 +30,7 @@ enum TXMPresence {
 extension ProcessInfo {
     var txmPresence: TXMPresence {
 #if os(tvOS)
-        var systemInfo = utsname()
-        guard uname(&systemInfo) == 0 else { return .unknown }
-        let machineSize = MemoryLayout.size(ofValue: systemInfo.machine)
-        let identifier = withUnsafePointer(to: &systemInfo.machine) {
-            $0.withMemoryRebound(to: CChar.self, capacity: machineSize) {
-                String(cString: $0)
-            }
-        }
+        guard let identifier = machineIdentifier else { return .unknown }
         guard identifier.hasPrefix("AppleTV"),
               let comma = identifier.firstIndex(of: ","),
               let major = Int(identifier[identifier.index(identifier.startIndex, offsetBy: 7)..<comma]),
@@ -57,5 +52,16 @@ extension ProcessInfo {
 
         return keys.contains("TXM") ? .present : .absent
 #endif
+    }
+
+    var machineIdentifier: String? {
+        var systemInfo = utsname()
+        guard uname(&systemInfo) == 0 else { return nil }
+        let machineSize = MemoryLayout.size(ofValue: systemInfo.machine)
+        return withUnsafePointer(to: &systemInfo.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: machineSize) {
+                String(cString: $0)
+            }
+        }
     }
 }

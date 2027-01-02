@@ -9,8 +9,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.0.1"
-    CURRENT_PROJECT_VERSION: "12"
+    MARKETING_VERSION: "2.0.2"
+    CURRENT_PROJECT_VERSION: "13"
     CLANG_CXX_LIBRARY: "libc++"
     GENERATE_INFOPLIST_FILE: YES
 
@@ -20,6 +20,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: StikCore
       - path: Scripts
         buildPhase: resources
     dependencies:
@@ -39,9 +40,9 @@ targets:
         SKIP_INSTALL: NO
         # Embed only the idevice code reachable from StikJIT. Keep archive symbols
         # private so unused FFI/Rust exports do not become dead-strip roots.
-        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/idevice $(SRCROOT)/iokit"
-        HEADER_SEARCH_PATHS: "$(SRCROOT)/idevice $(SRCROOT)/iokit"
-        LIBRARY_SEARCH_PATHS: "$(SRCROOT)/idevice"
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/idevice.xcframework/ios-arm64/Headers $(SRCROOT)/iokit"
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/idevice.xcframework/ios-arm64/Headers $(SRCROOT)/iokit"
+        LIBRARY_SEARCH_PATHS: "$(SRCROOT)/idevice.xcframework/ios-arm64"
         OTHER_LDFLAGS: "$(inherited) -Wl,-hidden-lidevice_ffi"
         DEAD_CODE_STRIPPING: YES
       configs:
@@ -55,6 +56,7 @@ targets:
     platform: tvOS
     sources:
       - path: Sources
+      - path: StikCore
       - path: Scripts
         buildPhase: resources
     dependencies:
@@ -71,9 +73,9 @@ targets:
         DEFINES_MODULE: YES
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
         SKIP_INSTALL: NO
-        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/idevice"
-        HEADER_SEARCH_PATHS: "$(SRCROOT)/idevice"
-        LIBRARY_SEARCH_PATHS: "$(SRCROOT)/idevice/tvos"
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/idevice.xcframework/tvos-arm64/Headers"
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/idevice.xcframework/tvos-arm64/Headers"
+        LIBRARY_SEARCH_PATHS: "$(SRCROOT)/idevice.xcframework/tvos-arm64"
         OTHER_LDFLAGS: "$(inherited) -Wl,-hidden-lidevice_ffi"
         DEAD_CODE_STRIPPING: YES
       configs:

@@ -1,5 +1,9 @@
 import Foundation
+#if SWIFT_PACKAGE
+@_exported import idevice
+#else
 @_implementationOnly import idevice
+#endif
 
 enum IdeviceFFI {
 

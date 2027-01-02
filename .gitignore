@@ -1,5 +1,7 @@
 # Build output
 build/
+.build/
+.swiftpm/
 DerivedData/
 
 # The framework is a build artifact — rebuild it with the steps in README.md.

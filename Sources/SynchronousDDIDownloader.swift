@@ -28,20 +28,11 @@ enum SynchronousDDIDownloader {
             defer { semaphore.signal() }
             do {
                 if let error { throw error }
-                guard let temporaryURL, let httpResponse = response as? HTTPURLResponse else {
+                guard let temporaryURL else {
                     throw StikJITError.ddiDownload("invalid response for \(item.url.absoluteString)")
                 }
-                guard (200..<300).contains(httpResponse.statusCode) else {
-                    throw StikJITError.ddiDownload("HTTP \(httpResponse.statusCode) for \(item.url.absoluteString)")
-                }
-
-                let destinationURL = URL(fileURLWithPath: item.destinationPath)
-                let fileManager = FileManager.default
-                try fileManager.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                if fileManager.fileExists(atPath: destinationURL.path) {
-                    try fileManager.removeItem(at: destinationURL)
-                }
-                try fileManager.moveItem(at: temporaryURL, to: destinationURL)
+                try DDIDownloadCatalog.installFile(from: temporaryURL, response: response, source: item.url,
+                                                   to: URL(fileURLWithPath: item.destinationPath))
             } catch {
                 result.error = error
             }
