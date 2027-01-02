@@ -10,28 +10,51 @@
 
 An iOS and tvOS XCFramework that enables JIT for another process over the device's RSD tunnel.
 
-StikJIT is self-contained and bundles the idevice FFI and its JIT scripts.
-
 ## Scope
 
 StikJIT handles device preparation, tunnel creation, Developer Disk Image (DDI) downloading and mounting, debugger attachment, and JIT script execution for apps enabling JIT on the same device.
 
-Pairing-file creation, import, storage, and placement are outside the library's scope. For pairing-file creation and placement, follow [StikDebug's pairing-file instructions](https://github.com/StikDebug/StikDebug-Guide/blob/main/pairing_file.md). The host app supplies StikJIT with the path to a readable pairing file.
+Pairing-file creation, import, storage, and placement are outside the library's scope. For pairing-file creation and placement, follow [StikDebug's pairing-file instructions](https://github.com/StikDebug/StikDebug/blob/main/PAIRING.md). The host app supplies StikJIT with the path to a readable pairing file.
 
 ## Integration
 
 For iOS 26 JIT support, StikDebug URL integration, Built-in StikJIT setup, API usage, requirements, and recommended app settings, see [Integrating StikJIT](INTEGRATION.md).
 
+## Shared source
+
+Apps that embed the release XCFramework use `import StikJIT`. The framework includes the native idevice library and both JIT scripts. Linking StikCore separately would duplicate the native library.
+
+[StikDebug](https://github.com/StikDebug/StikDebug) links the static `StikCore` product through Swift Package Manager. The framework and package share the Swift files in [StikCore](StikCore). Only the package includes [PackageSupport](PackageSupport).
+
+StikDebug’s [build workflow](https://github.com/StikDebug/StikDebug/blob/main/.github/workflows/build_ipa.yml) selects the highest stable numeric StikJIT tag (for example, `2.0.2`) by default. Pushing the tag makes StikCore available to new builds immediately, even while the XCFramework is still building.
+
+Shared Swift sources follow the repository’s MPL-2.0 license. Preserve the original idevice notices and the upstream terms on the native libraries.
+
 ## Build
 
-Xcode 27.1 or newer is recommended for building StikJIT or an app that uses its release XCFramework. Earlier Xcode versions are untested and may not be compatible with the generated Swift interfaces. The framework supports iOS 17.4+ and tvOS 17.4+. Release CI uses the default Xcode on the `xcode-27` runner and verifies the packaged XCFramework by building a small iOS app with the same deployment target.
+Use Xcode 27.1 or later and XcodeGen to build the XCFramework for arm64 devices running iOS 17.4+ or tvOS 17.4+. Run these commands from the repository root.
 
 ```sh
 xcodegen generate
-xcodebuild archive -scheme StikJIT -destination 'generic/platform=iOS' \
-  -archivePath build/StikJIT BUILD_LIBRARY_FOR_DISTRIBUTION=YES
+xcodebuild archive \
+  -project StikJIT.xcodeproj \
+  -scheme StikJIT -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -archivePath build/StikJIT-iOS \
+  SKIP_INSTALL=NO \
+  BUILD_LIBRARY_FOR_DISTRIBUTION=YES \
+  CODE_SIGNING_ALLOWED=NO
+xcodebuild archive \
+  -project StikJIT.xcodeproj \
+  -scheme StikJIT-tvOS -configuration Release \
+  -destination 'generic/platform=tvOS' \
+  -archivePath build/StikJIT-tvOS \
+  SKIP_INSTALL=NO \
+  BUILD_LIBRARY_FOR_DISTRIBUTION=YES \
+  CODE_SIGNING_ALLOWED=NO
 xcodebuild -create-xcframework \
-  -framework build/StikJIT.xcarchive/Products/Library/Frameworks/StikJIT.framework \
+  -framework build/StikJIT-iOS.xcarchive/Products/Library/Frameworks/StikJIT.framework \
+  -framework build/StikJIT-tvOS.xcarchive/Products/Library/Frameworks/StikJIT.framework \
   -output StikJIT.xcframework
 ```
 

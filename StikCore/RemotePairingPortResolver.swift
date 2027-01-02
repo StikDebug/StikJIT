@@ -12,12 +12,16 @@ final class RemotePairingPortResolver {
     private var finished = false
 
     static func resolve(fallback: UInt16, timeout: TimeInterval) -> UInt16 {
+        discover(timeout: timeout) ?? fallback
+    }
+
+    static func discover(timeout: TimeInterval) -> UInt16? {
         let worker = RemotePairingPortResolver()
         worker.queue.async { worker.start() }
         _ = worker.completion.wait(timeout: .now() + max(timeout, 0.1))
         return worker.queue.sync {
             worker.finish()
-            return worker.resolvedPort ?? fallback
+            return worker.resolvedPort
         }
     }
 
